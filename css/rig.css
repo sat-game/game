@@ -1,0 +1,708 @@
+/* OUTPOST Rig: the workbench, in look B. A cream work order (the brief, sun chips for the given numbers), a cream rail where the
+   equation is built from puffy tiles, an ink-well tray, and a grape machine whose three test slots light up pass or fail.
+   Glim runs the machine: think while a brief is open, happy on a pass, oops on a fail. Run is the one lime thing.
+   Parts: .rig-bar · .rig-side/.rig-brief (work order) · .rig-work (.rig-lets .rig-steps .rig-machine(.rig-rails + Glim) .rig-msg .rig-hint)
+          .rig-dock (.rig-tray + .rig-run | .rig-asks | .rig-crank | .rig-pay) · .rig-sheet · .rig-coach · end screen
+   The ONE card he reads after a tap sits right under the equation: .rig-msg ("Not ready", "✗ Not yet") and, on a laptop,
+   .rig-hint (Stuck?). Everything he must read is 16 px or more; 14 px is for small labels only.
+   Tiles: .rt (.chip .const .var .op .rel .back, .sm on a rail) */
+body[data-game="rig"] { --accent: var(--sun); }
+
+.screen.rig {
+  gap: 10px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  --tray: #2b1a66; --tray-sh: #160b38;              /* the recessed ink well the tiles sit in */
+  --pass: #e6fbd2; --fail: #ffe1e4;                 /* the hard tints a slot takes on a pass / a fail (base.css .readout uses the same) */
+}
+.rig .rig-main { display: contents; }          /* the brief + work rows: one scrolling column on a phone on its side */
+.rig i { font-style: normal; }
+.rig kbd { display: none; font: 800 14px/1 var(--body); }
+/* the bolt: a sun hex nut with an ink outline */
+.rig .bolt { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.18em; overflow: visible; }
+.rig .bolt path { fill: var(--sun); }
+.rig .bolt .bolt-sh { fill: var(--sun-sh); }
+.rig .bolt .bolt-ol { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.rig .bolt circle { fill: var(--cream); stroke: var(--ink); stroke-width: 2; }
+.rig .rig-glim { display: block; flex: none; width: 52px; transform-origin: 50% 100%; pointer-events: none; }
+.rig .rig-glim svg { display: block; width: 100%; height: auto; }
+
+/* ---------- top bar ---------- */
+.rig .rig-bar { display: flex; align-items: center; gap: 8px; flex: none; min-height: 48px; }
+.rig .rig-x.btn.round { flex: none; width: 44px; height: 44px; min-height: 44px; }
+.rig .rig-x svg { width: 20px; height: 20px; }
+.rig .rig-x.btn.round.arm { width: auto; padding: 0 12px 3px; border-radius: var(--r-pill); --c: var(--tomato); --hi: var(--tomato-hi); --sh: var(--tomato-sh); --fg: #fff; font-size: 16px; }
+.rig .rig-prog { flex: 1 1 auto; display: flex; align-items: center; gap: 9px; overflow: hidden; }
+.rig .rig-pips { display: inline-flex; gap: 4px; flex: 0 1 auto; overflow: hidden; }
+.rig .pip { flex: none; width: 16px; height: 10px; border-radius: 5px; background: var(--well); border: 2px solid var(--ink); }
+.rig .pip.done { background: var(--lime); }
+.rig .pip.cur { background: var(--grape); }
+.rig .rig-count { flex: none; font: 800 14px/1 var(--body); color: var(--ink-2); white-space: nowrap; }
+.rig .rig-bar .rig-count, .rig .rig-bar .rig-pot { padding: 5px 10px 6px; background: var(--cream); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--r-pill); box-shadow: 0 2px 0 var(--ink); }
+.rig .rig-stuck.btn.sm { flex: none; min-height: 44px; padding: 4px 13px 8px; font-size: 18px; }
+.rig:not([data-phase="build"]) .rig-stuck { visibility: hidden; }
+.rig .rig-boss { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.rig .rb-k { font: 400 16px/1 var(--display); color: #fff; white-space: nowrap;     /* on the night sky: white, ink outline */
+  text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), 0 2px 0 var(--ink); }
+.rig .rig-pot { flex: none; font: 800 14px/1 var(--body); color: var(--ink-2); white-space: nowrap; }
+.rig .rig-pot b { font: 400 16px/1 var(--display); color: var(--ink); }
+.rig .rig-prog:has(.rig-boss) { flex-direction: column; align-items: flex-start; gap: 3px; }
+/* a phone: the bar holds ✕ · speed · Stuck? · bolts; where he is rides on the work order's head line */
+.rig .rb-prog { display: none; }
+@media (max-width: 519px) {
+  .rig .rig-bar .rig-prog { flex: 1 1 0; min-width: 0; }
+  .rig .rig-prog > * { display: none; }
+  .rig .rb-prog { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; }
+  .rig .rb-prog + .rb-chev { margin-left: 4px; }
+  .rig .rb-prog .rb-k { display: none; }
+  .rig .rb-prog .rig-count .rc-w { display: inline; }
+}
+.rig .rig-bolts {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 3px 11px 5px 7px;
+  background: var(--cream); border: var(--ol) solid var(--ink); border-radius: var(--r-pill); box-shadow: inset 0 -4px 0 var(--cream-sh), var(--drop-s);
+  font: 400 20px/1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.rig .rig-bolts .bolt { width: 26px; height: 26px; }
+
+/* ---------- the brief: a cream work order with a client sticker ---------- */
+.rig .rig-side { flex: 1 1 0; min-height: 48px; position: relative; z-index: 4; }
+.rig .rig-brief {
+  position: absolute; left: 0; right: 0; top: 0; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--cream); color: var(--ink); border: var(--ol) solid var(--ink); border-radius: var(--r-card);
+  box-shadow: inset 0 -5px 0 var(--cream-sh), var(--drop);
+}
+.rig .rig-brief.over { box-shadow: inset 0 -5px 0 var(--cream-sh), 0 8px 0 var(--ink); }
+.rig .rb-head { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; width: 100%; min-height: 44px; padding: 8px 12px 0 12px; border: 0; background: none; color: var(--ink); text-align: left; cursor: default; }
+.rig .rb-client, .rig .rb-tag {
+  display: inline-flex; align-items: center; padding: 4px 11px 6px; white-space: nowrap;
+  font: 400 16px/1 var(--display); border: 2.5px solid var(--ink); border-radius: var(--r-pill); box-shadow: 0 3px 0 var(--ink);
+}
+.rig .rb-client { --c: var(--pink); background: var(--pink); color: #fff; transform: rotate(-3deg); box-shadow: inset 0 -3px 0 var(--pink-sh), 0 3px 0 var(--ink);
+  text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), 0 2px 0 var(--ink); }
+.rig .rb-tag { background: var(--sun); color: var(--ink); box-shadow: inset 0 -3px 0 var(--sun-sh), 0 3px 0 var(--ink); transform: rotate(2deg); }
+.rig .rb-gold { min-height: 26px; padding: 2px 9px 4px; font-size: 13px; }
+.rig .rb-gold .bolt { width: 15px; height: 15px; }
+.rig .rb-chev { margin-left: auto; width: 11px; height: 11px; border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink); border-radius: 0 0 2px 0; transform: translateY(2px) rotate(-135deg); }
+.rig .collapsed .rb-chev { transform: translateY(-3px) rotate(45deg); }
+.rig .rb-text { padding: 6px 16px 14px 14px; font: 700 17px/1.55 var(--body); color: var(--ink); }
+.rig .rb-q { display: block; margin-top: 8px; font-weight: 900; font-size: 1.06em; line-height: 1.4; }
+.rig .rb-body.lined .rb-line { display: block; }
+.rig .rb-body.lined .rb-line + .rb-line { margin-top: 3px; }
+.rig .rb-f { white-space: nowrap; }                                    /* a formula never breaks: M = (a + b + c) ÷ 3 */
+.rig .rb-text i, .rig .rb-strip i { font-weight: 900; color: var(--grape-sh); }    /* a model's letters: variables, grape */
+.rig .rb-strip { padding: 2px 16px 12px 14px; font: 700 16px/1.45 var(--body); cursor: pointer; }
+.rig .collapsed .rb-text { padding-top: 2px; padding-bottom: 12px; font-size: 16px; line-height: 1.45; cursor: pointer; }
+.rig .collapsed .rb-text .rb-q { margin-top: 4px; }
+.rig .collapsed .rb-tag, .rig .collapsed .rb-gold span { display: none; }
+.rig .collapsed .rb-client { font-size: 14px; padding: 3px 9px 5px; }
+.rig .collapsed .rb-head { min-height: 44px; padding-top: 6px; }     /* tucked: the whole card is the target */
+.rig .rb-strip .rb-q { margin-top: 0; }
+/* the strip (tucked, and the story does not fit): the head floats right so the question starts on the first line */
+.rig .rig-brief.mini .rb-head { float: right; width: 48px; min-height: 44px; padding: 0; justify-content: center; }
+.rig .rig-brief.mini .rb-prog { display: none; }
+.rig .rig-brief.mini .rb-head .rb-chev { margin: 0; }
+.rig .rig-brief.mini .rb-client, .rig .rig-brief.mini .rb-gold { display: none; }
+.rig .rig-brief.mini .rb-strip { padding-top: 11px; padding-right: 4px; }
+.rig .rb-ctx { color: var(--ink-2); }
+/* the given numbers: sun chips, the same face as their tiles */
+.rig .rchip {
+  display: inline-block; padding: 0 6px; margin: 1px 1px; border: var(--ol-s) solid var(--ink); border-radius: 9px;
+  background: var(--sun); color: var(--ink); font-weight: 900; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums;
+  box-shadow: inset 0 -3px 0 var(--sun-sh), 0 2px 0 var(--ink);
+}
+.rig .rnb { white-space: nowrap; }
+.rig .rchip.flash { animation: rig-chip-flash .6s var(--spring); }
+@keyframes rig-chip-flash { 0% { transform: scale(1); } 35% { transform: scale(1.22); background: var(--sun-hi); } 100% { transform: none; } }
+.rig .rb-fig { padding: 0 14px 14px; --fig-bg: var(--cream); --fig-ink: var(--ink); color: var(--ink); }
+/* a long story on a short phone scrolls inside the card: a grape "more" tab sits on its foot until the end is in view */
+.rig .rb-more {
+  display: none; position: sticky; bottom: 6px; width: max-content; margin: -30px 8px 0 auto; padding: 2px 9px 4px 10px; pointer-events: none;
+  align-items: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: var(--r-pill); background: var(--grape); color: #fff;
+  font: 800 16px/1.1 var(--body); box-shadow: var(--drop-s);
+}
+.rig .rb-more i { width: 8px; height: 8px; border-right: 2.5px solid #fff; border-bottom: 2.5px solid #fff; transform: translateY(-2px) rotate(45deg); }
+.rig .rig-brief.more .rb-more { display: flex; }
+
+/* ---------- let x = … ---------- */
+.rig .rig-work { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 0 1px 6px; }
+.rig:not([data-phase="build"]) .rig-work { flex-shrink: 0; }
+.rig[data-phase="crank"] .rig-work { display: none; }          /* the crank panel shows his rig itself */
+.rig .rig-work > :empty { display: none; }
+.rig .rig-lets { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.rig .rl-row { display: flex; align-items: center; gap: 8px; }
+.rig .rl-let {
+  flex: none; padding: 5px 11px 7px; white-space: nowrap; font: 900 18px/1 var(--body); color: var(--ink);
+  background: var(--cream); border: 2.5px solid var(--ink); border-radius: var(--r-pill); box-shadow: 0 3px 0 var(--ink);
+}
+.rig .rl-let i { color: var(--grape-sh); padding: 0 1px; }
+.rig .rl-pick {
+  position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 6px 14px 9px;
+  border: var(--ol) solid var(--ink); border-radius: var(--r-btn); background: var(--cream); color: var(--ink); font: 800 16px/1.25 var(--body); text-align: left;
+  box-shadow: inset 0 -5px 0 var(--cream-sh), var(--drop-k); transition: transform .22s var(--spring), box-shadow .1s;
+}
+.rig .rl-pick:active { transform: translateY(4px) scale(1.02, .95); box-shadow: inset 0 -3px 0 var(--cream-sh), 0 0 0 var(--ink); transition-duration: .06s; }
+.rig .rl-pick.empty { background: var(--sun-hi); box-shadow: inset 0 -5px 0 var(--sun), var(--drop-k); }
+.rig .rl-pick[disabled] { box-shadow: inset 0 -4px 0 var(--cream-sh); transform: none; color: var(--ink-2); }
+.rig .rl-pick[disabled] .rl-car { display: none; }
+.rig .rl-pick.nudge { animation: wiggle .45s; }
+.rig .rl-short, .rig .rl-in { display: none; }
+.rig .rl-car { flex: none; width: 10px; height: 10px; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; border-radius: 0 0 2px 0; transform: translateY(-2px) rotate(45deg); }
+
+/* ---------- the machine's input: the rail(s) + Glim watching them ---------- */
+.rig .rig-machine { display: flex; align-items: flex-end; gap: 6px; flex: none; }
+.rig .rig-machine .rig-glim { width: 50px; margin-bottom: 2px; }
+.rig:not([data-phase="build"]) .rig-machine .rig-glim { display: none; }   /* the ask panel has its own Glim */
+.rig .rig-rails { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+/* a rail: recessed cream (maths sits on cream), the shade band at the TOP like the readout */
+.rig .rr {
+  position: relative; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 10px 7px;
+  background: var(--cream); border: var(--ol) solid var(--ink); border-radius: 16px; box-shadow: inset 0 5px 0 var(--cream-sh);
+}
+.rig .rr.on { box-shadow: inset 0 5px 0 var(--cream-sh), 0 0 0 3px var(--grape-hi); }
+.rig .rig-rails:has(.rr + .rr) .rr:not(.on) { background: var(--well); box-shadow: inset 0 5px 0 #d8c39e; }
+/* the machine is running: a bright band sweeps along the rail (hard edges, no glow) */
+.rig .rig-rails.hot .rr { overflow: hidden; }
+.rig .rig-rails.hot .rr::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 22%; background: var(--sun-hi); opacity: .55; transform: skewX(-18deg); animation: rig-sweep .8s linear infinite; pointer-events: none; }
+@keyframes rig-sweep { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(520%) skewX(-18deg); } }
+.rig .rr-pre { flex: none; font: 900 20px/1 var(--body); color: var(--ink); white-space: nowrap; }
+.rig .rr-pre i { color: var(--grape-sh); }
+.rig .rr-no { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%; background: var(--cream); color: var(--ink); font: 400 16px/1 var(--display); }
+.rig .rr.on .rr-no { background: var(--grape); color: #fff; }
+.rig .rr-tiles { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; }
+.rig .rr-ghost { color: var(--ink-2); font: 800 16px/1.2 var(--body); padding-left: 4px; }
+.rig .rr-caret { width: 4px; height: 28px; border-radius: 2px; background: var(--grape); }
+
+/* ---------- tiles: puffy parts that squash ---------- */
+.rig .rt {
+  --c: var(--cream); --hi: var(--cream-hi); --sh: var(--cream-sh); --fg: var(--ink);
+  position: relative; isolation: isolate; flex: none; min-width: 48px; height: 48px; padding: 0 12px 3px;
+  border: var(--ol-s) solid var(--ink); border-radius: var(--r-key); background: var(--c); color: var(--fg);
+  font: 900 21px/1 var(--body); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap;
+  box-shadow: inset 0 -5px 0 var(--sh), var(--drop-k);
+  transition: transform .22s var(--spring), box-shadow .1s;
+}
+.rig .rt::before { content: ''; position: absolute; z-index: -1; left: 6px; right: 6px; top: 4px; height: 26%; border-radius: 8px 8px 5px 5px; background: var(--hi); pointer-events: none; }
+.rig .rt:active { transform: translateY(4px) scale(1.06, .9); box-shadow: inset 0 -2px 0 var(--sh), 0 0 0 var(--ink); transition-duration: .05s; }
+.rig .rt.chip { --c: var(--sun); --hi: var(--sun-hi); --sh: var(--sun-sh); }
+.rig .rt.var { --c: var(--grape); --hi: var(--grape-hi); --sh: var(--grape-sh); --fg: #fff; font-size: 24px;
+  text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), 0 2.5px 0 var(--ink); }
+/* operators are calmer: plain cream, no highlight band, a thinner glyph */
+.rig .rt.op { font-weight: 800; font-size: 24px; color: var(--ink-2); }
+.rig .rt.op::before, .rig .rt.rel::before { display: none; }
+.rig .rt.rel { --c: var(--sky-hi); --sh: #5fc0ea; font-size: 24px; font-weight: 800; }
+.rig .rt.back { --c: var(--grape-sh); --hi: #8752f0; --sh: #4b18ad; display: grid; place-items: center; }
+.rig .rt.back svg { width: 30px; height: 30px; display: block; }
+.rig .rt[disabled] { cursor: default; }
+/* on a rail: the same parts, smaller; operators drop their tile and read as ink */
+.rig .rt.sm { min-width: 34px; height: 38px; padding: 0 8px 3px; border-width: 2.5px; border-radius: 11px; font-size: 18px; box-shadow: inset 0 -4px 0 var(--sh), var(--drop-s); animation: rig-tile-in .3s var(--spring); }
+.rig .rt.sm::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 44px; transform: translateY(-50%); }
+.rig .rt.sm::before { left: 4px; right: 4px; top: 3px; height: 24%; border-radius: 6px 6px 4px 4px; }
+.rig .rt.sm.var { font-size: 21px; }
+.rig .rt.sm.op, .rig .rt.sm.rel { min-width: 22px; padding: 0 3px; background: transparent; border-color: transparent; box-shadow: none; font-size: 22px; color: var(--ink); }
+.rig .rt.sm.bad { outline: 3px solid var(--tomato); outline-offset: 2px; animation: wiggle .45s; }
+.rig .rt.sm[disabled] { animation: none; }
+@keyframes rig-tile-in { 0% { transform: scale(.4); } 60% { transform: scale(1.15); } 100% { transform: none; } }
+
+/* ---------- inline messages + Stuck? ---------- */
+.rig .rig-msg.on {
+  flex: none; position: relative; padding: 11px 14px 13px; border: var(--ol) solid var(--ink); border-radius: 16px; background: var(--sun-hi);
+  box-shadow: inset 0 -4px 0 var(--sun), var(--drop-s); font: 800 16px/1.45 var(--body); color: var(--ink); animation: pop-in .3s var(--spring);
+}
+.rig .rig-msg b { font-weight: 900; }
+.rig .rig-msg i { color: var(--grape-sh); font-weight: 900; }
+.rig .rig-msg.bad { background: var(--fail); box-shadow: inset 0 -4px 0 var(--tomato-hi), var(--drop-s); }
+.rig .rig-msg .v-k { display: block; margin-bottom: 2px; font: 400 21px/1.1 var(--display); color: var(--tomato-sh); }
+.rig .rig-msg .v-t { display: block; font: 800 17px/1.45 var(--body); }
+.rig .rig-msg.in-sheet { padding: 12px 14px 14px; animation: none; }
+.rig .rig-msg.in-sheet .v-t { font-size: 18px; }
+/* Stuck?: on a laptop, a card under the equation at full height (no inner scroll); on a phone, the same rungs in a sheet */
+.rig .rig-hint.on {
+  flex: none; position: relative; padding: 12px 50px 14px 16px; border: var(--ol) solid var(--ink); border-radius: 18px;
+  background: #e3f7ff; box-shadow: inset 0 -4px 0 var(--sky-hi), var(--drop-s); color: var(--ink); animation: pop-in .3s var(--spring);
+}
+.rig .rig-hint.in-sheet { padding: 0; }
+.rig .rh-top { margin-bottom: 4px; font: 400 22px/1.1 var(--display); color: var(--sky-sh); }
+.rig .rh-k { font: 400 18px/1.2 var(--display); color: var(--ink); }
+.rig .rh-k:not(:first-child):not(.rh-top + .rh-k) { margin-top: 12px; color: var(--sky-sh); }
+.rig .rh-line { font: 800 17px/1.45 var(--body); }
+.rig .rh-line + .rh-line { margin-top: 4px; }
+.rig .rh-line b { font-weight: 900; color: var(--grape-sh); }
+.rig .rh-note { margin-top: 8px; font: 800 16px/1.4 var(--body); color: var(--ink-2); }
+.rig .rh-ctx { margin-top: 8px; padding: 6px 0 6px 12px; border-left: 4px solid var(--sun); font: 800 17px/1.5 var(--body); color: var(--ink); }
+.rig .rh-nums { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.rig .rh-num {
+  min-height: 44px; padding: 3px 12px 6px; border: var(--ol-s) solid var(--ink); border-radius: 12px; background: var(--sun); color: var(--ink);
+  font: 900 18px/1 var(--body); font-variant-numeric: tabular-nums lining-nums; box-shadow: inset 0 -4px 0 var(--sun-sh), var(--drop-s);
+  transition: transform .22s var(--spring), box-shadow .1s;
+}
+.rig .rh-num.on { background: var(--sun-hi); outline: 3px solid var(--grape); outline-offset: 2px; }
+.rig .rh-num:active { transform: translateY(3px) scale(1.05, .92); box-shadow: inset 0 -2px 0 var(--sun-sh), 0 0 0 var(--ink); transition-duration: .05s; }
+.rig .rh-x, .rig .rc-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); font: 900 18px/1 var(--body); }
+.rig .rh-more {
+  display: block; width: 100%; margin-top: 12px; min-height: 48px; padding: 8px 14px 11px; border: var(--ol-s) solid var(--ink); border-radius: 14px;
+  background: var(--sky); color: var(--ink); font: 400 18px/1.15 var(--display); text-align: left; box-shadow: inset 0 -4px 0 var(--sky-sh), var(--drop-s);
+  transition: transform .22s var(--spring), box-shadow .1s;
+}
+.rig .rh-more:active { transform: translateY(3px) scale(1.03, .93); box-shadow: inset 0 -2px 0 var(--sky-sh), 0 0 0 var(--ink); transition-duration: .05s; }
+.rig .rh-more small { display: block; margin-top: 3px; font: 800 16px/1.2 var(--body); color: var(--ink); }
+.rig .rh-back { width: 100%; }
+
+/* ---------- helper lines: a label, a small rail, ✓; a right one becomes a lime chip ---------- */
+.rig .rig-steps { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.rig .st-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 6px 8px; padding: 6px 4px 6px 10px;
+  border: var(--ol-s) solid var(--ink); border-radius: 16px; background: var(--cream-hi); box-shadow: var(--drop-s); }
+.rig .st-row.on { box-shadow: 0 0 0 3px var(--grape-hi), var(--drop-s); }
+.rig .st-lab { font: 800 16px/1.25 var(--body); color: var(--ink); }
+.rig .st-rail.rr { min-width: 0; min-height: 48px; padding: 5px 8px; box-shadow: inset 0 4px 0 var(--cream-sh); }
+.rig .st-rail.rr.on { box-shadow: inset 0 4px 0 var(--cream-sh); }
+.rig .st-ok, .rig .st-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; font: 900 20px/1 var(--body); }
+.rig .st-ok { border: var(--ol-s) solid var(--ink); background: var(--lime); color: var(--ink); box-shadow: inset 0 -4px 0 var(--lime-sh), var(--drop-s); }
+.rig .st-x { width: 36px; border: 0; background: none; color: var(--ink-2); font-size: 17px; }
+.rig .st-miss { grid-column: 1 / -1; padding: 0 4px 2px; font: 800 16px/1.35 var(--body); color: var(--tomato-sh); }
+.rig .st-row.miss { animation: wiggle .45s; }
+/* the right ones: one strip of lime chips, the label over the amount */
+.rig .st-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rig .st-chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 48px; padding: 3px 12px 7px; border: var(--ol-s) solid var(--ink); border-radius: 12px;
+  background: var(--lime); color: var(--ink); text-align: left; box-shadow: inset 0 -4px 0 var(--lime-sh), var(--drop-s); animation: pop-in .35s var(--spring); }
+.rig .st-chip small { font: 800 16px/1.15 var(--body); color: var(--ink); }
+.rig .st-chip .m { font: 900 18px/1.15 var(--body); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+.rig .st-chip i, .rig .rt.step i { color: var(--grape-sh); font-weight: 900; }
+.rig .st-chip:active { transform: translateY(3px); box-shadow: inset 0 -2px 0 var(--lime-sh), 0 0 0 var(--ink); }
+.rig .st-tip { font: 800 16px/1.2 var(--body); color: #fff; opacity: .85; }      /* on the dark backdrop */
+.rig .st-add { align-self: flex-start; display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 6px 14px 8px; border: 2.5px dashed var(--ink-2);
+  border-radius: var(--r-pill); background: var(--cream); color: var(--ink); font: 800 16px/1.2 var(--body); }
+.rig .st-add b { font: 900 19px/1 var(--body); color: var(--grape-sh); }
+.rig .st-add small { font: 800 16px/1.2 var(--body); color: var(--ink-2); }
+.rig .st-add small:empty { display: none; }
+/* a phone: the label gets its own line inside the row, so the small rail keeps the width */
+@media (max-width: 899px) {
+  .rig .st-row { grid-template-columns: minmax(0, 1fr) auto auto; padding-top: 4px; }
+  .rig .st-lab { grid-column: 1 / -1; }
+  .rig .st-chips, .rig .rig-steps { gap: 6px; }
+}
+/* a helper chip on the equation rail: one bracketed unit, lime */
+.rig .rt.step { --c: var(--lime); --hi: var(--lime-hi); --sh: var(--lime-sh); font-weight: 900; }
+.rig .rt.sm.step { font-size: 17px; }
+
+/* ---------- dock: tray + Run ---------- */
+.rig .rig-dock { flex: none; display: flex; flex-direction: column; gap: 12px; }
+.rig .rig-dock:not(.is-build) { flex: 0 1 auto; min-height: 0; }
+.rig .rig-dock:not(.is-build) > :first-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.rig .rig-dock:not(.is-build) > :first-child > * { flex: none; }
+/* the tray: a recessed ink well, the shade band at the top */
+.rig .rig-tray {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 10px 13px;
+  background: var(--tray); border: var(--ol) solid var(--ink); border-radius: var(--r-card); box-shadow: inset 0 6px 0 var(--tray-sh);
+}
+.rig .tr { display: flex; gap: 7px; }
+.rig .tr.parts { flex-wrap: wrap; row-gap: 10px; }
+.rig .tr.ops .rt, .rig .tr.rels .rt { flex: 1 1 0; min-width: 0; padding: 0 0 3px; }
+.rig .tr.rels .rt.back { flex-grow: 1.5; }
+.rig .tr.rels .rt.var { flex: 0 0 auto; min-width: 56px; padding: 0 12px 3px; }
+.rig .rig-run { flex: none; }
+.rig .rig-go { flex: none; display: flex; gap: 10px; }
+.rig .rig-go .rig-run { flex: 1 1 auto; min-width: 0; }
+.rig .rig-run > span { display: inline-flex; align-items: center; gap: 8px; }
+.rig .run-ico { display: inline-grid; color: #fff; }
+.rig .run-ico svg { width: 22px; height: 22px; stroke: var(--ink); stroke-width: 2.5px; overflow: visible; }
+.rig .rig-guess.btn { flex: 0 0 auto; min-width: 88px; min-height: 66px; padding: 6px 12px 10px; gap: 0; border-radius: var(--r-hero); }
+.rig .rig-guess span { font: 400 22px/1 var(--display); }
+.rig .rig-guess small, .rig .rig-run small { font: 800 16px/1.1 var(--body); opacity: 1; }
+.rig .rig-guess.done span { font: 900 21px/1.1 var(--body); }
+.rig .rig-guess.done small { display: flex; gap: 2px; margin-top: 2px; }
+.rig .rig-guess.done small i { display: block; width: 15px; }
+.rig .rig-guess.done small svg { width: 15px; height: auto; }
+
+.rig .rig-asks, .rig .rig-crank, .rig .rig-pay { display: flex; flex-direction: column; gap: 10px; padding: 11px 12px 14px; }
+.rig .bf { padding: 10px 13px 12px; border: var(--ol) solid var(--ink); border-radius: 16px; background: var(--fail); color: var(--ink); box-shadow: inset 0 -4px 0 var(--tomato-hi); animation: rig-out-in .3s var(--spring); }
+@keyframes rig-out-in { 0% { transform: scale(.5); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: none; } }
+.rig .bf-main { font: 800 17px/1.42 var(--body); }
+.rig .bf-main b { font-weight: 900; }
+.rig .bf-extra { margin-top: 6px; font: 800 16px/1.4 var(--body); color: var(--ink-2); }
+.rig .bo { font: 900 clamp(17px, 4.8vw, 22px)/1.25 var(--body); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.rig .bo i { color: var(--grape-sh); }
+.rig .bo.none { font-size: 16px; white-space: normal; color: var(--tomato-sh); }
+.rig .bo-sub { font: 800 14px/1.2 var(--body); color: var(--ink-2); }
+.rig .seal { display: inline-block; min-width: 1.5em; padding: 0 5px; border: 2px solid var(--ink); border-radius: 7px; background: var(--grape-hi); color: var(--ink); text-align: center; }
+/* the verdict on a right rig, at the head of what follows */
+.rig .rig-verdict { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; }
+.rig .rig-verdict .rig-glim { width: 42px; margin: -4px 0 -2px; }
+.rig .rig-verdict b { font: 400 24px/1 var(--display); color: var(--lime-sh); }
+.rig .rig-verdict span:not(.rig-glim) { font: 800 16px/1.2 var(--body); color: var(--ink-2); }
+
+/* ---------- what does the client want? · hand-crank: a cream card, the keypad under it ---------- */
+.rig .rig-asks, .rig .rig-crank, .rig .rig-pay {
+  background: var(--cream); color: var(--ink); border: var(--ol) solid var(--ink); border-radius: var(--r-card); box-shadow: inset 0 -5px 0 var(--cream-sh), var(--drop);
+}
+.rig .asks-h { font: 800 16px/1.4 var(--body); color: var(--ink-2); }
+.rig .asks-h b { display: block; font: 400 21px/1.1 var(--display); color: var(--ink); }
+.rig .rig-crank .asks-h b { display: inline; font: inherit; font-weight: 900; color: var(--ink); }
+.rig .asks-q { padding: 2px 0 2px 10px; border-left: 4px solid var(--sun); font: 800 16px/1.45 var(--body); }
+.rig .ck-rig { position: relative; padding: 10px 12px 11px; border-radius: 16px; background: var(--cream-hi); border: var(--ol-s) solid var(--ink); box-shadow: inset 0 4px 0 var(--cream-sh); text-align: center; }
+.rig .ck-seal { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; padding: 3px 9px 4px; border: 2px solid var(--ink); border-radius: var(--r-pill); background: var(--grape); color: #fff; font: 800 14px/1 var(--body); }
+.rig .ck-seal svg { width: 13px; height: 13px; }
+.rig .ck-eq { font: 900 19px/1.5 var(--body); font-variant-numeric: tabular-nums lining-nums; }
+.rig .ck-eq i { color: var(--grape-sh); }
+.rig .ck-say { margin-top: 4px; font: 800 16px/1.35 var(--body); color: var(--ink-2); }
+.rig .ck-note, .rig .call-note { min-height: 19px; font: 800 16px/1.4 var(--body); color: var(--ink-2); text-align: center; }
+.rig .asks-sol { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; padding: 8px 12px 9px; border-radius: 16px; background: var(--cream-hi); border: var(--ol-s) solid var(--ink); box-shadow: inset 0 4px 0 var(--cream-sh); }
+.rig .as-k { flex: 1 0 100%; font: 800 14px/1.2 var(--body); color: var(--ink-2); }
+.rig .asks-sol .bo { font-size: 20px; }
+.rig .ask-out { display: flex; align-items: center; justify-content: center; gap: 4px; }
+@media (max-width: 899px) { .rig[data-phase="asks"] .rig-lets, .rig[data-phase="crank"] .rig-lets, .rig[data-phase="payoff"] .rig-lets { display: none; } }
+.rig .ask-out .muted, .rig .call-out .muted { font-size: 17px; font-weight: 800; }
+/* the unit: shown, never typed */
+.rig .ru { padding: 1px 7px 2px; border: 2px solid var(--ink); border-radius: 8px; background: var(--well); color: var(--ink); font: 900 .62em/1.1 var(--body); align-self: center; }
+.rig .ru-pre { margin-right: .25em; }
+.rig .ru-post { margin-left: .3em; }
+.rig .ask-pad { flex: none; }
+.rig .ak-yes { padding: 9px 12px 11px; border: var(--ol) solid var(--ink); border-radius: 16px; background: var(--pass); box-shadow: inset 0 -4px 0 var(--lime-hi); font: 800 17px/1.4 var(--body); animation: rig-out-in .3s var(--spring); }
+.rig .ak-yes b { font-weight: 900; color: var(--lime-sh); }
+.rig .ak-note { font: 800 16px/1.35 var(--body); color: var(--ink-2); text-align: center; }
+.rig .ak-on { width: 100%; margin-top: 10px; }
+.rig .asks-fb:empty { display: none; }
+.rig .asks-note { font: 800 16px/1.4 var(--body); color: var(--ink-2); }
+
+/* ---------- bolts ---------- */
+.rig .pay-h { display: flex; align-items: center; gap: 10px; font: 400 23px/1.1 var(--display); }
+.rig .pay-h .rig-glim { width: 50px; margin: -6px 0 -4px; }
+.rig .pay-bolts { display: flex; align-items: center; gap: 12px; padding: 8px 12px 10px; border-radius: 16px; background: var(--cream-hi); border: var(--ol-s) solid var(--ink); box-shadow: inset 0 4px 0 var(--cream-sh); }
+.rig .pay-main { display: inline-flex; gap: 6px; }
+.rig .pb { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
+.rig .pb .bolt { width: 42px; height: 42px; }
+.rig .pb:not(.got) .bolt path { fill: var(--well); }
+.rig .pb:not(.got) .bolt .bolt-ol { fill: none; stroke: #c9ae84; }
+.rig .pb:not(.got) .bolt circle { fill: var(--cream); stroke: #c9ae84; }
+.rig .pb.got .bolt { animation: rig-bolt-in .5s var(--spring) both; animation-delay: calc(var(--i) * .15s + .08s); }
+@keyframes rig-bolt-in { 0% { transform: scale(2.2) rotate(-40deg); opacity: 0; } 60% { transform: scale(.9) rotate(6deg); opacity: 1; } 100% { transform: none; } }
+.rig .pb.bonus { padding-left: 10px; border-left: 2.5px solid var(--cream-sh); }
+.rig .pb.bonus + .pb.bonus { padding-left: 0; border-left: 0; }
+.rig .pb.bonus .bolt { width: 34px; height: 34px; }
+.rig .pb small { font: 800 14px/1.1 var(--body); color: var(--ink-2); white-space: nowrap; }
+.rig .pay-n { margin-left: auto; font: 400 34px/1 var(--display); color: var(--ink); }
+.rig .pay-notes { display: flex; flex-direction: column; gap: 5px; font: 800 16px/1.4 var(--body); color: var(--ink-2); }
+.rig .pay-notes b { font-weight: 900; color: var(--ink); }
+.rig .pay-notes:empty { display: none; }
+.rig .pn-k { font: 400 16px/1 var(--display); color: var(--ink); }
+.rig .pay-why { align-self: flex-start; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--sky-sh); font: 800 16px/1 var(--body); text-decoration: underline; text-decoration-thickness: 2.5px; text-underline-offset: 4px; }
+.rig .pw { display: none; padding: 9px 12px 11px; border: var(--ol-s) solid var(--ink); border-radius: 14px; background: #e3f7ff; }
+.rig .pw.on { display: block; }
+.rig .pw .rh-line + .rh-line { margin-top: 3px; }
+
+/* ---------- sheets (let options, the guess) ---------- */
+.rig .rig-sheet { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + var(--safe-b)); background: rgba(29, 16, 56, .72); }
+.rig .sheet-card {
+  width: min(520px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding: 14px 16px 18px;
+  background: var(--cream); color: var(--ink); border: var(--ol) solid var(--ink); border-radius: var(--r-card); box-shadow: inset 0 -5px 0 var(--cream-sh), var(--drop);
+  animation: rig-sheet-up .32s var(--spring);
+}
+@keyframes rig-sheet-up { 0% { transform: translateY(40px); opacity: 0; } 70% { transform: translateY(-4px); opacity: 1; } 100% { transform: none; } }
+.rig .sheet-h { font: 900 20px/1.2 var(--body); }
+.rig .sheet-h b { font: 400 22px/1.1 var(--display); font-weight: 400; }
+.rig .sheet-h i { color: var(--grape-sh); }
+.rig .sheet-h span { font: 800 16px/1.3 var(--body); color: var(--ink-2); }
+.rig .sheet-h.has-glim { display: flex; align-items: center; gap: 10px; }
+.rig .sheet-h.has-glim .rig-glim { width: 50px; margin: -4px 0 -2px; }
+.rig .sheet-h.has-glim b { display: block; }
+.rig .sheet-opts { display: flex; flex-direction: column; gap: 10px; }
+.rig .sheet-opt {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 14px 11px; border: var(--ol) solid var(--ink); border-radius: var(--r-btn);
+  background: var(--cream-hi); color: var(--ink); font: 800 16px/1.25 var(--body); text-align: left; box-shadow: inset 0 -5px 0 var(--cream-sh), var(--drop-k);
+  transition: transform .22s var(--spring), box-shadow .1s;
+}
+.rig .sheet-opt:active { transform: translateY(4px) scale(1.02, .95); box-shadow: inset 0 -3px 0 var(--cream-sh), 0 0 0 var(--ink); transition-duration: .06s; }
+.rig .sheet-opt.cur { background: var(--sun-hi); box-shadow: inset 0 -5px 0 var(--sun), var(--drop-k); }
+.rig .sheet-opt small { display: block; font: 800 14px/1.2 var(--body); color: var(--ink-2); }
+.rig .call-q { padding: 2px 0 2px 11px; border-left: 4px solid var(--sun); font: 900 17px/1.45 var(--body); }
+.rig .rig-sheet .keypad { margin-top: 2px; }
+
+/* the guess, said plainly */
+.rig .probe-msg { font: 800 17px/1.45 var(--body); color: var(--ink); }
+.rig .probe-msg p { margin: 0; }
+.rig .probe-msg b { display: inline-flex; align-items: baseline; padding: 0 6px; border: 2px solid var(--ink); border-radius: 8px; background: var(--sun); font-weight: 900; }
+.rig .pm-k { margin-top: 6px !important; color: var(--ink-2); font-size: 16px; }
+.rig .rig-guess.done small { font-weight: 900; }
+.rig .rig-guess.done.hit small { color: var(--lime-sh); }
+
+/* ---------- coach: one card above the tray on the first brief ever ---------- */
+.rig .rig-coach { flex: none; position: relative; padding: 10px 46px 12px 14px; background: var(--cream); color: var(--ink); border: var(--ol) solid var(--ink); border-radius: 18px; box-shadow: inset 0 -4px 0 var(--cream-sh), var(--drop-s); animation: pop-in .35s var(--spring); }
+.rig .rc-k { display: inline-flex; padding: 3px 10px 5px; border: 2px solid var(--ink); border-radius: var(--r-pill); background: var(--sun); font: 400 16px/1 var(--display); transform: rotate(-2deg); }
+.rig .rig-coach ol { margin: 6px 0 0; padding-left: 22px; font: 800 16px/1.5 var(--body); color: var(--ink-2); }
+.rig .rig-coach li::marker { color: var(--grape-sh); font-weight: 900; }
+.rig .rig-coach b { color: var(--ink); font-weight: 900; }
+/* tight: one line of the three verbs (a short screen, or a phone on its side) */
+.rig .rig-coach.tight { display: flex; align-items: center; min-height: 44px; padding: 5px 44px 7px 12px; }
+.rig .rig-coach[hidden] { display: none; }
+.rig .rig-coach.tight .rc-k { display: none; }
+.rig .rig-coach.tight ol { display: flex; flex-wrap: wrap; column-gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: rc; }
+.rig .rig-coach.tight li { counter-increment: rc; font-size: 0; line-height: 1.5; }
+.rig .rig-coach.tight li::before { content: counter(rc) " "; color: var(--grape-sh); font-weight: 900; font-size: 16px; }
+.rig .rig-coach.tight li b { font-size: 16px; }
+.rig .rig-explain { padding: 8px 12px 10px; border: var(--ol-s) solid var(--ink); border-radius: 14px; background: var(--sun-hi); font: 800 16px/1.4 var(--body); color: var(--ink); }
+.rig .rig-explain i { color: var(--grape-sh); font-weight: 900; }
+
+/* ---------- end of shift: the hub's summary look ---------- */
+.screen.rig.rig-endscr { display: flex; flex-direction: column; max-width: 460px; overflow-y: auto; overflow-x: hidden; padding-bottom: 0; }
+.rig .end-mid { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 14px 0 18px; text-align: center; }
+.rig .end-k { font-size: clamp(32px, 9vw, 40px); }
+.rig .end-sum { position: relative; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; }
+.rig .end-sum.card { padding: 14px 14px 18px 104px; min-height: 120px; justify-content: center; }
+.rig .end-glim { position: absolute; left: 10px; bottom: 12px; width: 84px; transform-origin: 50% 100%; }
+.rig .end-glim .rig-glim { width: 100%; }
+.rig .end-big { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.rig .end-big .bolt, .rig .end-big svg { width: 44px; height: 44px; flex: none; }
+.rig .end-big b { font: 400 clamp(46px, 13vw, 58px)/1 var(--display); color: var(--ink); }
+.rig .end-big small { align-self: flex-end; padding-bottom: 6px; font: 400 20px/1 var(--display); }
+.rig .end-potline small { align-self: center; padding: 0; }
+.rig .end-potline em { font: 900 15px/1 var(--body); font-style: normal; padding: 4px 8px 5px; background: var(--lime-hi); border: 2px solid var(--ink); border-radius: var(--r-pill); }
+.rig .end-gain { font: 800 16px/1.25 var(--body); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rig .end-gain b { font: 400 20px/1 var(--display); color: var(--grape-sh); }
+.rig .end-sub { font: 800 16px/1.35 var(--body); color: var(--ink-2); }
+.rig .end-sub b { font: 400 19px/1 var(--display); color: var(--grape-sh); white-space: nowrap; }
+.rig .end-rank.card { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 16px 14px; background: var(--grape-hi); font: 400 22px/1.1 var(--display); animation: pop-in .5s var(--spring) .6s backwards; }
+.rig .end-rows.card { width: 100%; list-style: none; margin: 0; padding: 4px 14px 9px; text-align: left; }
+.rig .end-rows li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.rig .end-rows li + li { border-top: 2px solid var(--cream-sh); }
+.rig .er-i { flex: none; width: 28px; display: grid; place-items: center; }
+.rig .er-i svg { width: 26px; height: 30px; }
+.rig .er-c { flex: 1 1 auto; min-width: 0; font: 800 16px/1.25 var(--body); color: var(--ink); }
+.rig .er-s { display: block; font: 800 16px/1.25 var(--body); color: var(--ink-2); }
+.rig .er-s.ok { color: var(--lime-sh); }
+.rig .er-b { display: inline-flex; align-items: center; gap: 4px; flex: none; font: 400 20px/1 var(--display); color: var(--ink); }
+.rig .er-b .bolt { width: 24px; height: 24px; }
+/* the grape dock at the bottom, like the hub's */
+.rig .end-cta {
+  position: sticky; bottom: 0; z-index: 4; flex: none; display: flex; flex-direction: column; gap: 4px;
+  margin: 0 calc(-14px - var(--safe-r)) 0 calc(-14px - var(--safe-l));
+  padding: 14px calc(16px + var(--safe-r)) calc(10px + var(--safe-b)) calc(16px + var(--safe-l));
+  background: var(--grape); border-top: var(--ol) solid var(--ink); box-shadow: inset 0 6px 0 var(--grape-hi);
+}
+.rig .end-cta .btn.go { margin-bottom: 4px; }
+.rig .end-quiet { align-self: center; min-height: 46px; padding: 6px 28px; border: 0; background: transparent; color: #fff; font: 400 20px/1 var(--display); border-radius: var(--r-btn);
+  text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), 0 2.5px 0 var(--ink); }
+.rig .end-quiet:active { transform: scale(.94); }
+
+/* ---------- small phones ---------- */
+@media (max-width: 350px) {
+  .rig .rb-text { font-size: 16px; }
+  .rig .rt { min-width: 42px; padding: 0 9px 3px; font-size: 19px; }
+  .rig .rt.sm { font-size: 16.5px; padding: 0 6px 3px; }
+  .rig .tr.parts .rt { min-width: 44px; }
+  .rig .rig-bar .rig-count { display: none; }
+  .rig .tr { gap: 6px; }
+  .rig .rig-machine .rig-glim { width: 42px; }
+}
+@media (max-width: 400px) {
+  .rig .tr.parts .rt { font-size: 19px; padding: 0 10px 3px; }
+  .rig .rs-w { display: none; }
+  .rig .rig-stuck.btn.sm { width: 44px; min-width: 44px; padding: 0 0 4px; border-radius: 50%; }
+  .rig .rig-bar .rc-w { display: none; }                  /* "1 of 3": the pips say the rest */
+  .rig .rig-prog { gap: 7px; }
+}
+/* phones up to 760 tall (360×740, SE 375×667): the dock gives back height so the work rows keep theirs */
+@media (max-height: 760px) {
+  .screen.rig { gap: 8px; }
+  .rig .rig-bar { min-height: 44px; }
+  .rig .rt { height: 44px; }
+  .rig .rt.sm { height: 34px; }
+  .rig .rr { min-height: 50px; padding: 6px 8px 5px; }
+  .rig .rl-pick { min-height: 44px; padding: 4px 12px 7px; }
+  .rig .rig-lets { gap: 6px; }
+  .rig .rig-tray { gap: 8px; padding: 9px 8px 10px; }
+  .rig .tr.parts { row-gap: 8px; }
+  .rig .rig-dock { gap: 10px; }
+  .rig .rig-run.btn.go, .rig .rig-guess.btn { min-height: 56px; }
+  .rig .rig-run small { display: none; }
+  .rig .rig-work { padding-bottom: 2px; }
+  .rig .rig-machine:has(.rr + .rr) .rig-glim { display: none; }     /* two rails on a short phone: the rails need the width */
+}
+/* a short phone (or one on its side). Never the laptop layout (≥ 900 × 521): it has its own short rule below. */
+@media (max-height: 700px) and (max-width: 899px), (max-height: 520px) {
+  .screen.rig { gap: 6px; }
+  .rig .rt { height: 44px; }
+  .rig .rl-pick { min-height: 44px; padding: 3px 12px 6px; font-size: 16px; }
+  .rig .rl-let { padding: 4px 10px 6px; font-size: 17px; }
+  .rig .rt.sm { height: 32px; }
+  .rig .rr { min-height: 46px; padding: 5px 8px 4px; }
+  .rig .rig-rails { gap: 6px; }
+  .rig .rig-dock { gap: 8px; }
+  .rig .rig-run.btn.go, .rig .rig-guess.btn { min-height: 48px; }
+  .rig .rig-guess.btn { padding-top: 4px; padding-bottom: 8px; }
+  .rig .rig-run.btn.go { font-size: 26px; padding-top: 3px; padding-bottom: 7px; }
+  .rig .rig-work { gap: 7px; }
+  .rig .rig-tray { gap: 6px; padding: 7px 7px 8px; }
+  .rig .tr.parts { row-gap: 6px; }
+  .rig .tr { gap: 6px; }
+  .rig .rb-text { padding-bottom: 10px; }
+  .rig .rig-run small { display: none; }
+  .rig .rig-guess small { display: none; }
+  .rig .rig-guess.done small { display: flex; }
+  .rig .rb-text { line-height: 1.45; }
+  .rig .rb-q { margin-top: 5px; }
+  .rig .sheet-opt { min-height: 48px; }
+  .rig .sheet-opts { gap: 8px; }
+  .rig .rig-asks, .rig .rig-crank, .rig .rig-pay { gap: 8px; padding: 9px 10px 12px; }
+  .rig .pb .bolt { width: 36px; height: 36px; }
+  .rig .rig-machine .rig-glim { width: 44px; }
+  .rig[data-phase="asks"] .rig-work, .rig[data-phase="crank"] .rig-work, .rig[data-phase="payoff"] .rig-work { display: none; }
+  .rig[data-phase="crank"] .rig-side, .rig[data-phase="crank"] .rig-verdict span:not(.rig-glim) { display: none; }
+  .rig[data-phase="asks"] .rig-verdict span:not(.rig-glim) { display: none; }      /* "✓ Right" alone: the typed answer line stays in view */
+  /* the coach card shrinks to a two-line strip so the brief keeps its room */
+  .rig .rig-coach { padding: 6px 40px 8px 12px; }
+  .rig .rc-k { display: none; }
+  .rig .rig-coach ol { display: flex; flex-wrap: wrap; column-gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: rc; font-size: 16px; line-height: 1.45; }
+  .rig .rig-coach li { counter-increment: rc; }
+  .rig .rig-coach li::before { content: counter(rc) " "; color: var(--grape-sh); font-weight: 900; }
+  .rig .bf { padding: 8px 11px 10px; }
+  .rig .asks-h b { font-size: 19px; }
+  .rig .pay-h .rig-glim { width: 42px; }
+  .rig .end-mid { gap: 10px; padding-top: 6px; }
+}
+
+@media (max-height: 600px) and (orientation: portrait) {
+  .rig .rig-brief:not(.collapsed) .rb-head { float: right; width: 48px; min-height: 44px; padding: 0; justify-content: center; }
+  .rig .rig-brief:not(.collapsed) .rb-head > :not(.rb-chev) { display: none; }
+  .rig .rig-brief:not(.collapsed) .rb-head .rb-chev { margin: 0; }
+  .rig .rig-brief:not(.collapsed) .rb-text { padding-top: 10px; padding-right: 6px; }
+  .rig .rr { min-height: 44px; }
+  .rig .rig-lets, .rig .rig-rails { gap: 5px; }
+  /* two unknowns: the two lets share one row ("let a = …" inside each button) so the story keeps its room */
+  .rig .rig-lets:has(.rl-row + .rl-row) { flex-direction: row; align-items: stretch; gap: 6px; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-row { flex: 1 1 0; min-width: 0; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-let { display: none; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-in { display: inline; font-weight: 900; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-in i { color: var(--grape-sh); }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-pick { align-self: stretch; padding: 3px 9px 6px 10px; gap: 4px; font-size: 16px; line-height: 1.2; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-short, .rig .rig-lets:has(.rl-row + .rl-row) .rl-long { display: none; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-pick.empty > span::after { content: "choose"; }
+}
+/* a phone on its side: the same shared let row for two unknowns, so the brief keeps lines in the left column */
+@media (orientation: landscape) and (max-height: 520px) {
+  .rig .rig-lets:has(.rl-row + .rl-row) { flex-direction: row; align-items: stretch; gap: 6px; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-row { flex: 1 1 0; min-width: 0; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-let { display: none; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-in { display: inline; font-weight: 900; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-in i { color: var(--grape-sh); }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-pick { align-self: stretch; padding: 3px 9px 6px 10px; gap: 4px; font-size: 16px; line-height: 1.2; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-short, .rig .rig-lets:has(.rl-row + .rl-row) .rl-long { display: none; }
+  .rig .rig-lets:has(.rl-row + .rl-row) .rl-pick.empty > span::after { content: "choose"; }}
+@media (max-height: 600px) {
+  .rig .rt.sm { height: 32px; }
+  .rig .rr { padding: 4px 8px; }
+  .rig .rr-tiles { gap: 3px 4px; }
+}
+
+/* ---------- laptop: the work order on the left, the rig on the right ---------- */
+@media (min-width: 900px) and (min-height: 521px) {
+  .screen.rig:not(.rig-endscr) {
+    max-width: 1120px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-areas: "bar bar" "side work" "side dock"; grid-template-rows: auto auto auto; align-content: start; column-gap: 32px; row-gap: 14px;
+    padding-top: max(24px, 8vh); padding-bottom: 24px; overflow-y: auto;
+  }
+  .rig .rig-bar { grid-area: bar; padding-bottom: 8px; }
+  .rig .rig-side { grid-area: side; display: flex; min-height: 0; }
+  /* the rows take their full height (min-height auto): a card under the equation pushes the tray down and the screen
+     scrolls, instead of the grid squeezing the card and the tray painting over it */
+  .rig .rig-work { grid-area: work; overflow: visible; min-height: auto; }
+  .rig .rig-work > * { flex: none; }
+  .rig .rig-dock { grid-area: dock; max-height: none; min-height: auto; }
+  /* the dock's cards keep their full height: a short window scrolls the screen, it never squeezes the ask card under the keypad */
+  .rig .rig-dock:not(.is-build), .rig .rig-dock:not(.is-build) > :first-child { flex: none; min-height: auto; }
+  .screen.rig:has(> .rig-main > .rig-coach) { grid-template-areas: "bar bar" "side work" "side coach" "side dock"; grid-template-rows: auto auto auto auto; }
+  .rig .rig-coach { grid-area: coach; }
+  .rig .rig-dock:not(.is-build) > :first-child { overflow: visible; }
+  .rig .rig-brief { position: static; flex: 1 1 auto; max-height: none; align-self: start; }
+  .rig .rb-head { padding: 18px 24px 4px; }
+  .rig .rb-client { font-size: 19px; }
+  .rig .rb-chev, .rig .rig-brief.over .rb-tuck { display: none; }
+  .rig .rb-text { padding: 10px 28px 26px 24px; font-size: 22px; line-height: 1.62; }
+  .rig .rb-q { margin-top: 14px; }
+  .rig .rl-let { font-size: 20px; }
+  .rig .rl-pick { min-height: 52px; font-size: 16.5px; }
+  .rig .rt { height: 56px; min-width: 56px; padding: 0 15px 3px; font-size: 23px; }
+  .rig .rt.sm { height: 42px; min-width: 38px; padding: 0 10px 3px; font-size: 20px; }
+  .rig .rr { min-height: 66px; padding: 10px 12px 9px; }
+  .rig .rig-machine .rig-glim { width: 64px; }
+  .rig .rig-tray { gap: 12px; padding: 14px; }
+  .rig .tr { gap: 9px; }
+  .rig .rig-sheet { align-items: center; }
+  .rig .bo { font-size: 23px; }
+  .rig .bf-main { font-size: 18px; }
+  /* the card under the equation reads at the brief's scale, not the tray's */
+  .rig .rig-msg.on { font-size: 18px; }
+  .rig .rig-msg .v-k { font-size: 24px; }
+  .rig .rig-msg .v-t { font-size: 19px; }
+  .rig .rh-line, .rig .rh-ctx { font-size: 18.5px; }
+  .rig .rh-note { font-size: 17px; }
+  .rig .rh-k { font-size: 19px; }
+  .rig .st-lab { font-size: 17px; }
+  .rig .st-chip .m { font-size: 20px; }
+  .rig .probe-msg, .rig .asks-h, .rig .pay-notes { font-size: 17px; }
+  .rig .asks-q { font-size: 17px; }
+}
+/* a short laptop window (Firefox on 1280×800 is ~690 tall): spacing only, the type stays laptop-size. During the ask, the
+   crank and the pay screen the card already shows his rig, so the equation row steps aside and the keypad fits. */
+@media (min-width: 900px) and (min-height: 521px) and (max-height: 760px) {
+  .screen.rig:not(.rig-endscr) { padding-top: 16px; padding-bottom: 16px; row-gap: 10px; }
+  .rig[data-phase="asks"] .rig-work, .rig[data-phase="crank"] .rig-work, .rig[data-phase="payoff"] .rig-work { display: none; }
+  .rig .rig-asks, .rig .rig-crank, .rig .rig-pay { gap: 8px; padding: 9px 12px 12px; }
+}
+/* ---------- a phone on its side: brief + let row + rails on the left, tray + Run (or the ask) on the right ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .screen.rig:not(.rig-endscr) {
+    max-width: 1000px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 46%); grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "bar bar" "main dock"; column-gap: 14px; row-gap: 6px;
+    padding: calc(6px + var(--safe-t)) calc(12px + var(--safe-r)) calc(6px + var(--safe-b)) calc(12px + var(--safe-l));
+  }
+  .rig .rig-bar { grid-area: bar; }
+  .rig .rig-main { grid-area: main; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
+  .rig .rig-dock { grid-area: dock; min-height: 0; overflow-y: auto; overscroll-behavior: contain; gap: 8px; padding-bottom: 6px; }
+  .rig .rig-dock > :first-child { margin-top: auto; }              /* tray + Run sit at the bottom edge, under the thumb */
+  .rig .rig-dock:not(.is-build) { flex: none; }
+  .rig .rig-dock:not(.is-build) > :first-child { flex: 0 1 auto; }
+  .rig .rb-text { font-size: 16px; line-height: 1.45; }
+  .rig .tr { gap: 6px; }
+  .rig .tr.rels .rt.back { flex-grow: 1; }
+  .rig .rt { min-width: 44px; }
+  .rig .rig-run.btn.go, .rig .pay-next.btn.go, .rig .rig-guess.btn { min-height: 54px; font-size: 22px; }
+  .rig .rig-run small, .rig .rig-guess:not(.done) small { display: none; }
+  /* the rig is on the left during the crank too; the right column keeps the question and the keypad */
+  .rig[data-phase="crank"] .rig-work { display: flex; }
+  .rig[data-phase="crank"] .rig-side { display: block; }
+  .rig[data-phase="crank"] .ck-rig { display: none; }
+  .rig[data-phase="asks"] .asks-q { display: none; }               /* the brief on the left shows the question */
+  .rig .asks-h b { display: inline; font-size: 18px; }
+  .rig .rig-crank .key { min-height: 44px; }
+  .rig .pb .bolt { width: 32px; height: 32px; }
+  .rig .pay-h { font-size: 20px; }
+  .rig .rr { min-height: 46px; }
+  .rig .rig-dock.is-build .rig-go { position: sticky; bottom: 0; }   /* a very short screen scrolls the tray, never Run */
+  .rig .rig-sheet { align-items: center; padding-left: calc(12px + var(--safe-l)); padding-right: calc(12px + var(--safe-r)); }
+  .rig .sheet-card { max-height: 100%; }
+  .rig .sheet-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .screen.rig.rig-endscr { max-width: 860px; padding-left: calc(12px + var(--safe-l)); padding-right: calc(12px + var(--safe-r)); }
+  .rig .end-mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-items: start; align-content: center; }
+  .rig .end-mid > .end-k { grid-column: 1 / -1; }
+  .rig .end-mid > .end-rows { grid-column: 2; grid-row: 2 / span 3; }
+  .rig .end-big .bolt { width: 36px; height: 36px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .rig .rig-tray kbd { display: block; position: absolute; top: 3px; right: 5px; opacity: .55; color: inherit; text-shadow: none; }
+  .rig .sheet-opt kbd { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border: 2px solid var(--ink); border-radius: 7px; color: var(--ink); background: var(--cream); }
+  .rig .rt:hover, .rig .sheet-opt:hover, .rig .rl-pick:not([disabled]):hover { filter: brightness(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rig .rig-rails.hot .rr::after { display: none; }
+  .rig .bob { animation: none; }
+}
+/* the narrowest phones: Stuck? becomes a round "?" so the speed pill fits; the work order's head keeps to one line
+   (pips only), the empty let says it shorter, and the tray's number tiles slim down so x stays on their row */
+@media (max-width: 360px) {
+  .rig .rb-prog .rig-count { display: none; }
+  .rig .rl-long { display: none; }
+  .rig .rl-short { display: inline; }
+  .rig .tr.parts .rt { min-width: 44px; padding: 0 7px 3px; font-size: 17px; }
+  .rig .tr.parts { column-gap: 6px; }
+  .rig .rs-w { display: none; }
+  .rig .rig-stuck.btn.sm { width: 44px; min-width: 44px; padding: 0 0 4px; border-radius: 50%; }
+  .rig .rig-bar { gap: 5px; }
+  .rig .rig-bolts { padding-right: 9px; }
+}

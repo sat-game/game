@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#170d3a">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Outpost">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Outpost</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23170d3a'/%3E%3Cpath d='M28 20 31 5 37 19Z' fill='%234ff0ff' stroke='%231d1038' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M32 17C48 17 57 31 57 45 57 55 47 60 32 60 17 60 7 55 7 45 7 31 16 17 32 17Z' fill='%238a4dff' stroke='%231d1038' stroke-width='3'/%3E%3Cellipse cx='24' cy='40' rx='5.5' ry='6.5' fill='%23fff' stroke='%231d1038' stroke-width='2.5'/%3E%3Cellipse cx='40' cy='40' rx='5.5' ry='6.5' fill='%23fff' stroke='%231d1038' stroke-width='2.5'/%3E%3Ccircle cx='25.5' cy='42' r='3' fill='%231d1038'/%3E%3Ccircle cx='41.5' cy='42' r='3' fill='%231d1038'/%3E%3Cpath d='M26 51C30 53 35 52 38 49' fill='none' stroke='%231d1038' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest" data-hosted>
+<link rel="apple-touch-icon" href="icons/icon-180.png" data-hosted>
+<!-- the fonts (fonts/, OFL) are inlined in css/fonts.css as data URIs: they load from file://, offline and hosted alike -->
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/hub.css">
+<link rel="stylesheet" href="css/asteroids.css">
+<link rel="stylesheet" href="css/rig.css">
+<link rel="stylesheet" href="css/bluff.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript><p style="padding:24px;font-family:sans-serif;color:#fff6e3">Outpost needs JavaScript turned on.</p></noscript>
+<script src="js/kit.js"></script>
+<script src="js/answers.js"></script>
+<script src="js/expr.js"></script>
+<script src="js/figs.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/content-reflex.js"></script>
+<script src="js/content-briefs.js"></script>
+<script src="js/content-claims.js"></script>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/game-asteroids.js"></script>
+<script src="js/game-rig.js"></script>
+<script src="js/game-bluff.js"></script>
+<script src="js/hub.js"></script>
+<script>
+/* boot: read a mission / challenge / reply link, then open home (or the #dev=<gameId> target).
+   Links pasted into a tab that is already open are handled by core's own hashchange listener. */
+MP.boot();
+</script>
+<script data-hosted>
+/* offline: a service worker caches the app once it is served over http(s) (GitHub Pages). Never on file://. */
+if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
+  addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>

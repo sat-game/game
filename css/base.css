@@ -1,0 +1,371 @@
+/* OUTPOST base: design tokens + the parts every screen shares. Look B (bright cartoon game) with A's rules for maths.
+   VOICE  chunky, bouncy, cool not cute: thick ink outlines, flat fills with one highlight band, hard ink drops, puffy buttons
+          that squash, Glim (js/art.js) reacting, a flat banded sky that follows his clock. Dry copy, sentence case.
+   FLOOR  16 px for anything he reads (explanations, notes, claims, hints) on every viewport; 14 px only for decorative
+          labels and exponents. A "short screen" media query must be fenced to phone widths (a laptop browser window can be
+          under 700 px tall) and must never take type under the floor.
+   TYPE   Lilita One (headings, buttons, keys, big numbers, chips; never under 14 px) · Nunito variable (body 700–800, ALL maths 800–900)
+          both self-hosted (fonts/, OFL), inlined by tools/fonts.js into css/fonts.css, so file:// and offline look the same as online.
+   RULES  no blur, no glow, no rgba drop shadows, no dashed borders, no letter-spacing, no all-caps labels.
+          Maths sits on cream with ink text, never tilted, tabular digits, real minus (U+2212), stacked fractions.
+          One lime thing per screen: the primary action. Outlined white text only at 20 px and up (.ol); smaller labels use .tagc.
+
+   Parts: .screen  .btn (.go .ghost .cream .sun .pink .sky .grape .tomato .blue .sm .round)  .panel/.card  .pill (.gold .blue .new .ok .bad)
+          .tagc  .ol .ol-s  .disp  .keypad/.key  .readout  .toast  .overlay  .speed-pill  .frac  .m (maths: var .fn .n)
+          .row .stack .grow .muted .small .hide .sr      motion: .pop-in .wiggle .bob .hop (all off under reduced motion)
+   <body data-game="hub|asteroids|rig|bluff"> is set by the router; <body data-sky="dawn|day|dusk|night"> by MP.art.sky().
+   Guide for the game screens: redesign/STYLE-TOKENS.md. */
+
+
+:root {
+  color-scheme: light;
+  /* ---- palette: base, hi (the highlight band), sh (the shade band). Hard stops only, never a smooth gradient ---- */
+  --ink: #1d1038;          /* every outline, every hard shadow, body text */
+  --ink-2: #5b4a86;        /* secondary text on cream */
+  --cream: #fff6e3; --cream-hi: #ffffff; --cream-sh: #f0d9b0;   /* card faces, keys, readout */
+  --well: #e8d7b8;         /* a recessed slot on cream (meters, empty wells) */
+  --grape: #8a4dff; --grape-hi: #b993ff; --grape-sh: #6227d8;   /* brand, Glim, variables */
+  --lime: #6fdc32; --lime-hi: #b6f57a; --lime-sh: #3ea61b;      /* THE primary action, right answers */
+  --sun: #ffc21a; --sun-hi: #ffe486; --sun-sh: #ef8b00;         /* coins, Rep, pot, given numbers, gold rocks */
+  --pink: #ff4fa3; --pink-hi: #ff9fcd; --pink-sh: #d42a7d;      /* Bluff, the Trickster, function names, streak */
+  --sky: #33c3ff; --sky-hi: #9de6ff; --sky-sh: #1689d4;         /* calm: hints, True, drifters, Chill */
+  --tomato: #ff4d5e; --tomato-hi: #ff9ca4; --tomato-sh: #cf2438; /* wrong, lives, Zoom */
+  --crystal: #4ff0ff;      /* Glim's horn, sparkles */
+  --night: #170d3a;        /* the darkest sky band; text on sky is white with an ink outline */
+
+  /* ---- shape ---- */
+  --ol: 3px; --ol-s: 2.5px; --ol-l: 4px;                         /* outline: cards/buttons · keys/chips · hero */
+  --r-key: 14px; --r-btn: 18px; --r-card: 22px; --r-hero: 24px; --r-pill: 999px;
+  --drop: 0 5px 0 var(--ink); --drop-s: 0 3px 0 var(--ink); --drop-k: 0 4px 0 var(--ink);
+  --spring: cubic-bezier(.34, 1.8, .5, 1);                       /* release / appear: overshoots past rest */
+  --tap: 48px;
+  --display: 'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  --body: 'Nunito', ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font: var(--body);
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  /* old names kept as aliases on the new palette (hub.css and the shared parts no longer use them) */
+  --muted: var(--ink-2); --mint: var(--lime-sh); --red: var(--tomato); --red-l: var(--tomato-hi); --blue: var(--sky); --blue-l: var(--sky-hi);
+  --r-sm: var(--r-key); --r-md: var(--r-btn); --r-lg: var(--r-card);
+}
+
+/* ===================== LEGACY: the three game screens until their own restyle lands =====================
+   asteroids.css / rig.css / bluff.css still paint dark surfaces with the old token names (--ink as LIGHT text). Inside those
+   screens the old values come back; the shared parts below re-dark --ink for themselves. A game agent restyling its screen
+   deletes its own LEGACY-<GAME> block below, start marker to end marker, nothing else. */
+
+/* ---------- reset ---------- */
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--night); }
+body {
+  margin: 0; min-height: 100%; min-height: 100dvh; position: relative;
+  background: transparent;                 /* the sky is body::before (fixed); html carries the night colour behind it */
+  color: var(--ink);
+  font: 700 16px/1.45 var(--body);
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+/* ---------- the sky: flat hard-stop bands by the hour (MP.art.sky() sets body[data-sky]); a fixed layer, so it never scrolls ---------- */
+body::before, body::after { content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
+body::before { background: linear-gradient(180deg, #170d3a 0 34%, #21125a 34% 58%, #2e1977 58% 80%, #3d2194 80%); }
+body[data-sky="dawn"]::before { background: linear-gradient(180deg, #6a5ad8 0 22%, #b07ae0 22% 42%, #ff9fc0 42% 62%, #ffc9a0 62% 82%, #ffe6a8 82%); }
+body[data-sky="day"]::before { background: linear-gradient(180deg, #2fb4ff 0 30%, #57c9ff 30% 55%, #86dbff 55% 78%, #b4ebff 78%); }
+body[data-sky="dusk"]::before { background: linear-gradient(180deg, #2d1a72 0 22%, #5a2aa8 22% 38%, #a03fbe 38% 52%, #ea5c9c 52% 64%, #ff8f6c 64% 76%, #ffc06a 76%); }
+/* four-point sparkles in the upper sky at night and dusk (flat shapes, no glow) */
+body::after {
+  z-index: -1; opacity: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='460'%3E%3Cg fill='%23fff'%3E%3Cpath d='M40 96l3 9 9 3-9 3-3 9-3-9-9-3 9-3z'/%3E%3Cpath d='M300 52l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' opacity='.8'/%3E%3Cpath d='M126 176l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' opacity='.8'/%3E%3Cpath d='M228 300l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' opacity='.6'/%3E%3Cpath d='M30 380l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' opacity='.5'/%3E%3C/g%3E%3Cg fill='%23ffe486'%3E%3Cpath d='M204 118l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'/%3E%3Cpath d='M356 196l3 9 9 3-9 3-3 9-3-9-9-3 9-3z'/%3E%3C/g%3E%3C/svg%3E") top center / 400px 460px repeat-x;
+}
+body[data-sky="night"]::after { opacity: 1; }
+body[data-sky="dusk"]::after { opacity: .85; }
+body:not([data-sky])::after { opacity: 1; }
+
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.05; letter-spacing: 0; }
+h1 { font-size: clamp(34px, 9vw, 52px); }
+h2 { font-size: clamp(24px, 6vw, 30px); }
+h3 { font-size: 17px; font-weight: 900; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+svg { max-width: 100%; }
+#app { min-height: 100dvh; }
+
+/* ---------- text treatments ---------- */
+.disp { font-family: var(--display); font-weight: 400; }
+/* white letters with an ink outline and a hard drop: headlines on sky or on a coloured button. 20 px and up only. */
+.ol { color: #fff; text-shadow: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink),
+  0 -2.5px 0 var(--ink), 0 2.5px 0 var(--ink), -2.5px 0 0 var(--ink), 2.5px 0 0 var(--ink), 0 5px 0 var(--ink); }
+.ol-s { color: #fff; text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink),
+  0 -1.5px 0 var(--ink), 0 1.5px 0 var(--ink), 0 3px 0 var(--ink); }
+/* a small label: cream pill, ink border, ink text (where outlined text would turn to mush) */
+.tagc {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 4px; white-space: nowrap;
+  font: 400 14px/1 var(--display); color: var(--ink); background: var(--cream);
+  border: 2px solid var(--ink); border-radius: var(--r-pill); box-shadow: 0 2px 0 var(--ink);
+}
+
+/* ---------- layout helpers ---------- */
+/* a full-viewport column: games use it as their root so the keypad sits on the bottom edge */
+.screen {
+  height: 100dvh; display: flex; flex-direction: column; gap: 12px; overflow: hidden;
+  padding: calc(12px + var(--safe-t)) calc(14px + var(--safe-r)) calc(12px + var(--safe-b)) calc(14px + var(--safe-l));
+  max-width: 560px; margin: 0 auto;
+}
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.grow { flex: 1 1 auto; }
+.muted { color: var(--ink-2); }
+.small { font-size: 14px; }
+.hide { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- the puffy button: ONE recipe; a variant only swaps --c / --hi / --sh ----------
+   3 px ink outline, inner shade band at the bottom, one highlight band (::before), hard 5 px ink drop.
+   Press: 60 ms squash down onto its shadow. Release: 220 ms spring that overshoots. */
+.btn {
+  --c: var(--lime); --hi: var(--lime-hi); --sh: var(--lime-sh); --fg: var(--ink);
+  position: relative; isolation: isolate;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 54px; padding: 9px 20px 12px;
+  border: var(--ol) solid var(--ink); border-radius: var(--r-btn);
+  background: var(--c); color: var(--fg);
+  font: 400 20px/1.1 var(--display); text-align: center; text-decoration: none;
+  box-shadow: inset 0 -6px 0 var(--sh), var(--drop);
+  transition: transform .22s var(--spring), box-shadow .1s;
+  -webkit-user-select: none; user-select: none;
+}
+.btn::before {                                   /* the single highlight band */
+  content: ''; position: absolute; z-index: -1; left: 7px; right: 7px; top: 4px; height: 34%; max-height: 22px;
+  border-radius: 11px 11px 6px 6px; background: var(--hi); pointer-events: none;
+}
+.btn:active, .btn.down {
+  transform: translateY(5px) scale(1.04, .93);
+  box-shadow: inset 0 -3px 0 var(--sh), 0 0 0 var(--ink); transition-duration: .06s;
+}
+.btn[disabled], .btn.off { filter: saturate(.25) brightness(1.05); opacity: .6; pointer-events: none; }
+.btn small { font: 800 14px/1.15 var(--body); opacity: .85; }
+.btn svg { display: block; flex: none; }
+.btn.go { width: 100%; min-height: 66px; font-size: 30px; border-width: var(--ol-l); border-radius: var(--r-hero); box-shadow: inset 0 -8px 0 var(--sh), 0 7px 0 var(--ink); }
+.btn.go::before { top: 5px; height: 30%; border-radius: 16px 16px 8px 8px; }
+.btn.go:active, .btn.go.down { transform: translateY(7px) scale(1.03, .93); box-shadow: inset 0 -4px 0 var(--sh), 0 0 0 var(--ink); }
+.btn.go { --fg: #fff; text-shadow: -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink), 0 -2.5px 0 var(--ink), 0 2.5px 0 var(--ink), -2.5px 0 0 var(--ink), 2.5px 0 0 var(--ink), 0 4px 0 var(--ink); }
+.btn.go small { color: var(--ink); text-shadow: none; }
+.btn.ghost, .btn.cream { --c: var(--cream); --hi: var(--cream-hi); --sh: var(--cream-sh); }
+.btn.sun { --c: var(--sun); --hi: var(--sun-hi); --sh: var(--sun-sh); }
+.btn.pink { --c: var(--pink); --hi: var(--pink-hi); --sh: var(--pink-sh); }
+.btn.sky, .btn.blue { --c: var(--sky); --hi: var(--sky-hi); --sh: var(--sky-sh); }
+.btn.grape { --c: var(--grape); --hi: var(--grape-hi); --sh: var(--grape-sh); --fg: #fff; }
+.btn.tomato, .btn.danger { --c: var(--tomato); --hi: var(--tomato-hi); --sh: var(--tomato-sh); --fg: #fff; }
+.btn.sm { min-height: var(--tap); padding: 6px 14px 9px; font-size: 17px; border-radius: 15px; box-shadow: inset 0 -5px 0 var(--sh), var(--drop-k); }
+.btn.sm::before { left: 6px; right: 6px; top: 3px; border-radius: 9px 9px 5px 5px; }
+.btn.sm:active, .btn.sm.down { transform: translateY(4px) scale(1.04, .93); box-shadow: inset 0 -3px 0 var(--sh), 0 0 0 var(--ink); }
+.btn.round { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; }
+.btn.round::before { left: 9px; right: 9px; top: 5px; height: 30%; border-radius: 50% 50% 40% 40%; }
+.stack > .btn { width: 100%; }
+
+/* ---------- card (cream) + pill ---------- */
+.panel, .card {
+  position: relative; background: var(--cream); color: var(--ink);
+  border: var(--ol) solid var(--ink); border-radius: var(--r-card);
+  box-shadow: inset 0 -5px 0 var(--cream-sh), var(--drop);
+  padding: clamp(16px, 4.5vw, 24px) clamp(16px, 4.5vw, 24px) clamp(19px, 5vw, 27px);
+}
+.panel > * + * { margin-top: 12px; }
+.pill {
+  --c: var(--cream); --sh: var(--cream-sh);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px 5px;
+  background: var(--c); color: var(--ink); border: 2px solid var(--ink); border-radius: var(--r-pill);
+  box-shadow: inset 0 -3px 0 var(--sh), 0 2px 0 var(--ink);
+  font: 800 14px/1.1 var(--body); white-space: nowrap;
+}
+.pill.gold { --c: var(--sun); --sh: var(--sun-sh); }
+.pill.blue { --c: var(--sky-hi); --sh: #5fc0ea; }
+.pill.new { --c: var(--pink); --sh: var(--pink-sh); color: #fff; font-family: var(--display); font-weight: 400; font-size: 15px; }
+.pill.ok { --c: var(--lime-hi); --sh: var(--lime); }
+.pill.bad { --c: var(--tomato-hi); --sh: var(--tomato); }
+
+/* ---------- keypad: 7 8 9 − /  ·  4 5 6 . ⌫  ·  1 2 3 0 ⚡ (cream keys, same squash recipe) ---------- */
+.keypad {
+  display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 8px;
+  width: 100%; flex: none; padding-bottom: 5px;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.key {
+  --c: var(--cream); --hi: var(--cream-hi); --sh: var(--cream-sh);
+  position: relative; isolation: isolate; display: grid; place-items: center;
+  min-height: clamp(48px, 7.6dvh, 60px); padding: 0 0 3px;
+  border: var(--ol-s) solid var(--ink); border-radius: var(--r-key);
+  background: var(--c); color: var(--ink);
+  font: 400 29px/1 var(--display);
+  box-shadow: inset 0 -5px 0 var(--sh), var(--drop-k);
+  transition: transform .2s var(--spring), box-shadow .08s;
+}
+.key::before { content: ''; position: absolute; z-index: -1; left: 6px; right: 6px; top: 4px; height: 26%; border-radius: 8px 8px 5px 5px; background: var(--hi); pointer-events: none; }
+.key:active, .key.down { transform: translateY(4px) scale(1.05, .92); box-shadow: inset 0 -2px 0 var(--sh), 0 0 0 var(--ink); transition-duration: .05s; }
+.key.k-minus, .key.k-slash, .key.k-dot { --c: var(--sky-hi); --hi: #d7f5ff; --sh: #5fc0ea; font-size: 32px; }
+.key.k-back { --c: var(--grape-sh); --hi: #8752f0; --sh: #4b18ad; color: #fff; }
+.key.k-enter { --c: var(--lime); --hi: var(--lime-hi); --sh: var(--lime-sh); }
+.key svg { width: 30px; height: 30px; display: block; }
+.key.wide { grid-column: span 2; font-size: 22px; }
+.keypad.locked .key { opacity: .5; }
+/* the line he is typing into (never an <input>: no OS keyboard). Recessed cream: the shade band sits at the TOP. */
+.readout {
+  min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 6px 16px;
+  background: var(--cream); color: var(--ink); border: var(--ol) solid var(--ink); border-radius: 16px;
+  box-shadow: inset 0 4px 0 var(--cream-sh);
+  font: 900 28px/1.1 var(--body); font-variant-numeric: tabular-nums lining-nums; flex: none;
+}
+.readout .muted { font-weight: 800; font-size: 17px; }
+.readout.miss { background: #ffe1e4; box-shadow: inset 0 4px 0 #ffb9c0; color: var(--tomato-sh); animation: wiggle .45s; }
+.readout.hit { background: #e6fbd2; box-shadow: inset 0 4px 0 var(--lime-hi); color: var(--lime-sh); }
+
+/* ---------- toast: a cream chip that drops in from the top ---------- */
+.toast {
+  position: fixed; left: 50%; top: calc(12px + var(--safe-t)); z-index: 60;
+  transform: translate(-50%, -14px) scale(.9); max-width: calc(100vw - 32px);
+  padding: 8px 18px 10px; border-radius: var(--r-pill); border: var(--ol-s) solid var(--ink);
+  background: var(--cream); color: var(--ink); font: 800 16px/1.25 var(--body); text-align: center;
+  box-shadow: inset 0 -4px 0 var(--cream-sh), var(--drop-s);
+  opacity: 0; pointer-events: none; transition: opacity .15s, transform .3s var(--spring);
+}
+.toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+/* ---------- overlay (dialogs, intro cards) ---------- */
+.overlay {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + var(--safe-t)) 16px calc(16px + var(--safe-b));
+  background: rgba(29, 16, 56, .72);
+}
+.overlay > .panel { width: min(520px, 100%); max-height: 100%; overflow: auto; animation: pop-in .35s var(--spring); }
+/* intro card: Glim peeks over the top edge, "New" sticker, name, the tip, one worked example */
+.intro > .panel { overflow: visible; margin-top: 46px; max-height: calc(100% - 46px); display: flex; flex-direction: column; }
+.intro > .panel > .intro-body { overflow: auto; min-height: 0; }
+.intro-body > * + * { margin-top: 12px; }
+.intro .pill.new + h2 { margin-top: 10px; }
+.intro .intro-glim { position: absolute; right: 16px; top: -60px; width: 84px; margin: 0; pointer-events: none; }
+.intro .intro-glim svg { width: 100%; height: auto; display: block; }
+.intro .pill.new { transform: rotate(-4deg); }
+.intro h2 { padding-right: 84px; }
+.intro .tip { font-size: 18px; font-weight: 800; line-height: 1.35; color: var(--ink); }
+.intro .example { margin-top: 12px; background: #fff; border: var(--ol-s) solid var(--ink); border-radius: 16px; padding: 12px 14px 14px; box-shadow: inset 0 -4px 0 var(--cream-sh); }
+.intro .ex-q { font: 900 20px/1.35 var(--body); font-variant-numeric: tabular-nums lining-nums; }
+.intro .ex-a { display: inline-block; margin-top: 8px; padding: 2px 12px 4px; font: 900 22px/1.2 var(--body); color: var(--ink); background: var(--lime-hi); border: var(--ol-s) solid var(--ink); border-radius: 12px; box-shadow: 0 2px 0 var(--ink); }
+.intro .ex-w { color: var(--ink-2); font-size: 16px; font-weight: 800; margin-top: 8px; }
+.intro .btn.go { margin-top: 18px; flex: none; }
+
+/* ===================== MATHS (A's rules): crisp, flat, never decorated =====================
+   Nunito 900 (800 in running text), lining tabular digits, the real minus U+2212 (MP.fmt does it), fractions stacked with a
+   rounded bar, superscripts .62em raised .62em. No tilt, no texture, no wobble behind a digit. Maths sits on cream with ink. */
+.m, .math { font-family: var(--body); font-weight: 900; font-variant-numeric: tabular-nums lining-nums; font-style: normal; }
+/* colour carries meaning only: variables grape-shade, function NAMES pink-shade (f(x) reads as a name, not f times x),
+   given numbers as sun chips. The content strings carry no hooks yet: wrap them with MP.art.mathify(html) (opt-in). */
+var, .v { font-style: normal; color: var(--grape-sh); }
+.fn { font-style: normal; color: var(--pink-sh); }
+.n {
+  display: inline-block; padding: 0 6px; margin: 0 1px; line-height: 1.25;
+  background: var(--sun); color: var(--ink); border: var(--ol-s) solid var(--ink); border-radius: 9px;
+  font-weight: 900; font-variant-numeric: tabular-nums lining-nums; box-shadow: 0 2px 0 var(--ink);
+}
+sup { font-size: max(.62em, 14px); line-height: 0; vertical-align: .62em; margin-left: 1px; }   /* an exponent never under 14 px */
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.12; margin: 0 3px; font-variant-numeric: tabular-nums lining-nums; }
+.frac > span:first-child { border-bottom: max(2px, .11em) solid currentColor; border-radius: 1px; padding: 0 4px 2px; }
+.frac > span:last-child { padding: 3px 4px 0; }
+
+/* ---------- plain launcher (shown when no hub is registered) + dev parts bin ---------- */
+.launcher { justify-content: center; overflow: auto; }
+.launcher .panel { flex: none; }
+.kit .panel .row { margin-top: 14px; }
+.kit .panel { flex: 0 1 auto; min-height: 0; overflow: auto; }
+
+/* ---------- focus ---------- */
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--crystal); outline-offset: 3px; }
+.btn:focus-visible, .key:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: inset 0 -6px 0 var(--sh), var(--drop), 0 0 0 7px var(--crystal); }
+@media (min-width: 700px) {
+  .screen { padding-top: 20px; padding-bottom: 20px; }
+  .key { min-height: 56px; }
+}
+@media (max-height: 620px) {
+  .screen { gap: 8px; padding-top: calc(6px + var(--safe-t)); padding-bottom: calc(6px + var(--safe-b)); }
+  .key { min-height: 44px; }
+  .readout { min-height: 44px; }
+}
+/* the type shrink is for phones only: a short laptop window (Firefox on 1280×800 is ~690 tall) keeps full-size keys */
+@media (max-height: 620px) and (max-width: 859px), (max-height: 520px) and (orientation: landscape) {
+  .key { font-size: 24px; }
+  .readout { font-size: 23px; }
+}
+
+/* ===================== MOTION =====================
+   press 60 ms squash · release 220 ms spring (--spring) · appear .4 → 1.15 → 1 in 350 ms (.pop-in) · ONE idle loop per screen
+   (Glim's .bob) · wrong = .wiggle 450 ms (no flash, no red overlay) · right = .hop. Reduced motion: no wiggle, bob, spin or
+   shards; only the face and the colour change. */
+@keyframes pop-in { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes wiggle { 0%, 100% { transform: none; } 20% { transform: rotate(-5deg) translateX(-5px); } 40% { transform: rotate(4deg) translateX(5px); } 60% { transform: rotate(-3deg) translateX(-3px); } 80% { transform: rotate(2deg) translateX(2px); } }
+@keyframes bob { 50% { transform: translateY(-8px) scale(1.02, .98); } }
+@keyframes hop { 0%, 100% { transform: none; } 35% { transform: translateY(-14px) scale(.94, 1.08); } 70% { transform: translateY(0) scale(1.08, .92); } }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }     /* old name, kept for the game css */
+.pop-in { animation: pop-in .35s var(--spring) backwards; }
+.wiggle { animation: wiggle .45s; }
+.bob { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.hop { animation: hop .6s var(--spring); transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .btn:active, .btn.down, .key:active, .key.down { transform: translateY(4px); }
+}
+
+/* ===================== THE ASK: how a reflex prompt puts its question (js/content-reflex.js ask()) =====================
+   A prompt is given lines (maths, big) and then one small ask line in words, numbers bold. Two versions ship in the same HTML:
+   .ask.short for a timed rock, .ask.sat (the full SAT sentence) where reading time is free: a boss, a drifter, the "that got
+   you" practice card, the hub's worked example. A .slot box is where the answer goes inside a line of notation; it keeps a
+   hidden ? so logs and the report still read "a^6 · a^9 = a^?". .said is that statement filled in, shown when a rock cracks. */
+.ask { display: inline-block; max-width: 100%; margin-top: 2px; font-size: max(.8em, 16px); font-weight: 800; line-height: 1.25; color: var(--ink-2); white-space: normal; text-wrap: balance; }
+.ask b { font-weight: 900; color: var(--ink); }
+.ask.sat { display: none; }
+.ast-rock.boss > .ast-body > .ast-p .ask.sat, .ast-rock.drifter .ast-p .ask.sat, .ast-re .ast-p .ask.sat, .ex-q .ask.sat { display: inline-block; }
+.ast-rock.boss > .ast-body > .ast-p .ask.short, .ast-rock.drifter .ast-p .ask.short, .ast-re .ast-p .ask.short, .ex-q .ask.short { display: none; }
+.ast-p .ln:has(> .ask) { white-space: normal; }
+.slot { display: inline-block; box-sizing: border-box; min-width: .72em; height: .98em; margin: 0 .08em; vertical-align: -.14em; border: 2.5px solid var(--lime-sh); border-radius: 6px; background: #e6fbd2; color: transparent; text-shadow: none; line-height: 1; overflow: hidden; }
+sup .slot { font-size: 1.45em; min-width: .62em; height: .86em; border-width: 2px; border-radius: 4px; margin: 0 .04em; vertical-align: .02em; }
+.frac .slot { height: .9em; }
+.said { font-weight: 800; color: var(--ink); }
+.ast-ans .said { font-size: .68em; line-height: 1.25; }
+.said .said-a, .said-a { color: var(--lime-sh); font-weight: 900; }
+.said .frac { font-size: .85em; }
+
+/* ---------- speed pill: MP.ui.speedPill. Ink track; the active segment is raised and coloured with its word, the others are
+   muted glyphs. Chill = sky + snail · Cruise = sun + play · Zoom = tomato + comet. 44 px targets. ---------- */
+.speed-pill {
+  display: inline-flex; align-items: center; gap: 0; padding: 3px; flex: none;
+  background: var(--ink); border: var(--ol-s) solid var(--ink); border-radius: var(--r-pill); box-shadow: var(--drop-s);
+}
+.speed-pill button {
+  --c: var(--sun); --hi: var(--sun-hi); --sh: var(--sun-sh);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 44px; height: 38px; padding: 0 7px; margin: 0;
+  border: 0; border-radius: var(--r-pill); background: transparent; color: #8f80bf;
+  font: 400 16px/1 var(--display); cursor: pointer; touch-action: manipulation;
+}
+.speed-pill button::after { content: ''; position: absolute; inset: -3px 0; }     /* 44 px tall tap target */
+.speed-pill button span { display: none; padding-bottom: 1px; }
+.speed-pill svg { width: 24px; height: 24px; display: block; flex: none; }
+.speed-pill button.on {
+  padding: 0 11px 0 6px; color: var(--ink); background: var(--c);
+  box-shadow: inset 0 0 0 2.5px var(--ink), inset 0 -6px 0 var(--sh), inset 0 9px 0 -3px var(--hi);
+  animation: pop-in .3s var(--spring);
+}
+.speed-pill button.on span { display: inline; }
+.speed-pill .sp-chill { --c: var(--sky); --hi: var(--sky-hi); --sh: var(--sky-sh); }
+.speed-pill .sp-zoom { --c: var(--tomato); --hi: var(--tomato-hi); --sh: var(--tomato-sh); }
+.speed-pill .sp-zoom.on { color: #fff; }
+.speed-pill .sp-zoom.on span { text-shadow: -1.5px -1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px 1.5px 0 var(--ink), 0 2px 0 var(--ink); }
+.speed-pill button:not(.on):active { color: #fff; }
+.speed-pill button:focus-visible { outline: 3px solid var(--crystal); outline-offset: 1px; }
+.speed-pill.locked button { cursor: default; }
+.speed-pill.locked button:not(.on) { opacity: .45; }
+.speed-pill .sp-lock { display: inline-flex; padding: 0 8px 0 5px; color: #8f80bf; }
+.speed-pill .sp-lock svg { width: 16px; height: 16px; }
